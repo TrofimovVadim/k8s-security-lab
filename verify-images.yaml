@@ -1,0 +1,28 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: check-image-signature
+spec:
+  validationActions:
+    - Deny
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "docker.io/*"
+  attestors:
+    - name: cosign-key
+      cosign:
+        key:
+          data: |-
+              -----BEGIN PUBLIC KEY-----
+              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZXmUl3wvw2oqfkN7PI1jxrRNXMPh
+              COs3Bat3bBomvS1fLk5oruj6vx0urNMKoX8QFIqonC1SidmaLPtdADgDRw==
+              -----END PUBLIC KEY-----
+  validations:
+    - expression: >-
+        images.containers.all(image, verifyImageSignatures(image, [attestors.cosignKey]) > 0)
+      message: "Образ не подписан доверенным ключом Cosign!"
